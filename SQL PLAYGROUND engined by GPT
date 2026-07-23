@@ -1,0 +1,898 @@
+from pathlib import Path
+
+html = r'''<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    name="description"
+    content="브라우저에서 PostgreSQL 문법을 연습할 수 있는 SQL Playground"
+  />
+  <title>SQL Playground</title>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1020;
+      --panel: #121a2e;
+      --panel-soft: #18223a;
+      --line: #2a3654;
+      --text: #eef2ff;
+      --muted: #9eabc6;
+      --primary: #7c9cff;
+      --primary-hover: #96aeff;
+      --success: #4ade80;
+      --danger: #fb7185;
+      --warning: #fbbf24;
+      --code: #080d19;
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(124, 156, 255, 0.18), transparent 32rem),
+        var(--bg);
+      font-family:
+        Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI",
+        "Noto Sans KR", sans-serif;
+    }
+
+    button,
+    textarea {
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    .page-header {
+      padding: 36px 24px 22px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .header-inner {
+      width: min(1400px, 100%);
+      margin: 0 auto;
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--primary);
+      font-size: 0.8rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 5vw, 3.7rem);
+      line-height: 1.05;
+    }
+
+    .subtitle {
+      max-width: 760px;
+      margin: 14px 0 0;
+      color: var(--muted);
+      font-size: 1rem;
+      line-height: 1.7;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 300px minmax(0, 1fr);
+      gap: 20px;
+      width: min(1400px, calc(100% - 32px));
+      margin: 24px auto 48px;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: rgba(18, 26, 46, 0.94);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.2);
+    }
+
+    .sidebar {
+      align-self: start;
+      overflow: hidden;
+    }
+
+    .sidebar-section {
+      padding: 20px;
+    }
+
+    .sidebar-section + .sidebar-section {
+      border-top: 1px solid var(--line);
+    }
+
+    .section-title {
+      margin: 0 0 12px;
+      font-size: 0.95rem;
+    }
+
+    .example-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .example-button {
+      width: 100%;
+      padding: 11px 12px;
+      color: var(--text);
+      text-align: left;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      background: var(--panel-soft);
+      transition: 0.15s ease;
+    }
+
+    .example-button:hover {
+      border-color: var(--primary);
+      transform: translateY(-1px);
+    }
+
+    .schema-empty {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .schema-table {
+      margin-top: 12px;
+    }
+
+    .schema-table:first-child {
+      margin-top: 0;
+    }
+
+    .schema-name {
+      margin-bottom: 6px;
+      color: var(--primary);
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .schema-columns {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      color: var(--muted);
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.78rem;
+      line-height: 1.65;
+    }
+
+    .main-panel {
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .button {
+      min-height: 42px;
+      padding: 0 16px;
+      color: var(--text);
+      font-weight: 700;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--panel-soft);
+      transition: 0.15s ease;
+    }
+
+    .button:hover:not(:disabled) {
+      border-color: var(--primary);
+      transform: translateY(-1px);
+    }
+
+    .button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    .button-primary {
+      color: #07101f;
+      border-color: var(--primary);
+      background: var(--primary);
+    }
+
+    .button-primary:hover:not(:disabled) {
+      border-color: var(--primary-hover);
+      background: var(--primary-hover);
+    }
+
+    .button-danger {
+      color: #ffdbe2;
+      border-color: rgba(251, 113, 133, 0.42);
+      background: rgba(251, 113, 133, 0.1);
+    }
+
+    .shortcut {
+      margin-left: auto;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    .editor-wrap {
+      padding: 16px;
+    }
+
+    #sql-editor {
+      display: block;
+      width: 100%;
+      min-height: 320px;
+      resize: vertical;
+      padding: 18px;
+      color: #dbe7ff;
+      caret-color: var(--primary);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      outline: none;
+      background: var(--code);
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      tab-size: 2;
+    }
+
+    #sql-editor:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(124, 156, 255, 0.12);
+    }
+
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 44px;
+      padding: 10px 16px;
+      color: var(--muted);
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      font-size: 0.88rem;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      flex: 0 0 auto;
+      border-radius: 999px;
+      background: var(--warning);
+      box-shadow: 0 0 14px currentColor;
+    }
+
+    .status-dot.ready {
+      background: var(--success);
+    }
+
+    .status-dot.error {
+      background: var(--danger);
+    }
+
+    .results {
+      min-height: 210px;
+      padding: 16px;
+    }
+
+    .placeholder {
+      display: grid;
+      min-height: 175px;
+      place-items: center;
+      color: var(--muted);
+      text-align: center;
+      border: 1px dashed var(--line);
+      border-radius: 12px;
+    }
+
+    .result-block + .result-block {
+      margin-top: 18px;
+    }
+
+    .result-heading {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 0 0 9px;
+      color: var(--muted);
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    th,
+    td {
+      padding: 11px 13px;
+      text-align: left;
+      white-space: nowrap;
+      border-bottom: 1px solid var(--line);
+    }
+
+    th {
+      color: #cbd7f4;
+      background: var(--panel-soft);
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    tbody tr:hover {
+      background: rgba(124, 156, 255, 0.06);
+    }
+
+    .query-message {
+      padding: 14px;
+      color: var(--muted);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--panel-soft);
+    }
+
+    .error-box {
+      padding: 15px;
+      color: #ffd8df;
+      white-space: pre-wrap;
+      border: 1px solid rgba(251, 113, 133, 0.45);
+      border-radius: 10px;
+      background: rgba(251, 113, 133, 0.08);
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.86rem;
+      line-height: 1.55;
+    }
+
+    .footer-note {
+      margin: 14px 0 0;
+      color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 900px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        order: 2;
+      }
+
+      .shortcut {
+        width: 100%;
+        margin-left: 0;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .page-header {
+        padding: 28px 18px 18px;
+      }
+
+      .app {
+        width: min(100% - 20px, 1400px);
+        margin-top: 14px;
+      }
+
+      .toolbar,
+      .editor-wrap,
+      .results {
+        padding: 12px;
+      }
+
+      .button {
+        flex: 1 1 auto;
+      }
+
+      #sql-editor {
+        min-height: 280px;
+        font-size: 0.86rem;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header class="page-header">
+    <div class="header-inner">
+      <p class="eyebrow">PostgreSQL in your browser</p>
+      <h1>SQL Playground</h1>
+      <p class="subtitle">
+        설치 없이 SQL을 입력하고 바로 실행해 보세요.
+        데이터는 사용 중인 브라우저에 저장되며 다른 방문자와 공유되지 않습니다.
+      </p>
+    </div>
+  </header>
+
+  <main class="app">
+    <aside class="card sidebar">
+      <section class="sidebar-section">
+        <h2 class="section-title">예제 쿼리</h2>
+        <div id="example-list" class="example-list"></div>
+      </section>
+
+      <section class="sidebar-section">
+        <h2 class="section-title">현재 스키마</h2>
+        <div id="schema-list">
+          <p class="schema-empty">데이터베이스를 불러오는 중입니다.</p>
+        </div>
+      </section>
+
+      <section class="sidebar-section">
+        <h2 class="section-title">사용 안내</h2>
+        <p class="footer-note">
+          실행 단축키는 <strong>Ctrl + Enter</strong>입니다.
+          Mac에서는 <strong>⌘ + Enter</strong>를 사용하세요.
+          PostgreSQL 문법을 기준으로 작동합니다.
+        </p>
+      </section>
+    </aside>
+
+    <section class="card main-panel" aria-label="SQL 실행 영역">
+      <div class="toolbar">
+        <button id="run-button" class="button button-primary" type="button" disabled>
+          ▶ SQL 실행
+        </button>
+        <button id="clear-button" class="button" type="button">
+          편집기 지우기
+        </button>
+        <button id="reset-button" class="button button-danger" type="button" disabled>
+          예제 데이터 초기화
+        </button>
+        <span class="shortcut">Ctrl/⌘ + Enter로 실행</span>
+      </div>
+
+      <div class="editor-wrap">
+        <label for="sql-editor" class="section-title">SQL 편집기</label>
+        <textarea
+          id="sql-editor"
+          spellcheck="false"
+          aria-label="SQL 편집기"
+        >SELECT *
+FROM students
+ORDER BY id;</textarea>
+      </div>
+
+      <div class="status-bar" role="status" aria-live="polite">
+        <span id="status-dot" class="status-dot"></span>
+        <span id="status-text">PostgreSQL 엔진을 준비하고 있습니다.</span>
+      </div>
+
+      <div id="results" class="results" aria-live="polite">
+        <div class="placeholder">
+          SQL을 실행하면 결과가 이곳에 표시됩니다.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { PGlite } from
+      "https://cdn.jsdelivr.net/npm/@electric-sql/pglite/dist/index.js";
+
+    const editor = document.getElementById("sql-editor");
+    const runButton = document.getElementById("run-button");
+    const clearButton = document.getElementById("clear-button");
+    const resetButton = document.getElementById("reset-button");
+    const resultsElement = document.getElementById("results");
+    const statusDot = document.getElementById("status-dot");
+    const statusText = document.getElementById("status-text");
+    const exampleList = document.getElementById("example-list");
+    const schemaList = document.getElementById("schema-list");
+
+    let db;
+
+    const examples = [
+      {
+        title: "전체 학생 조회",
+        sql: `SELECT *
+FROM students
+ORDER BY id;`
+      },
+      {
+        title: "90점 이상 조회",
+        sql: `SELECT name, grade, class_name, score
+FROM students
+WHERE score >= 90
+ORDER BY score DESC;`
+      },
+      {
+        title: "학년별 평균",
+        sql: `SELECT
+  grade,
+  ROUND(AVG(score), 1) AS average_score,
+  COUNT(*) AS student_count
+FROM students
+GROUP BY grade
+ORDER BY grade;`
+      },
+      {
+        title: "학생 추가",
+        sql: `INSERT INTO students (name, grade, class_name, score)
+VALUES ('새학생', 3, '1반', 88);
+
+SELECT *
+FROM students
+ORDER BY id;`
+      },
+      {
+        title: "점수 수정",
+        sql: `UPDATE students
+SET score = 95
+WHERE name = '김민준';
+
+SELECT *
+FROM students
+WHERE name = '김민준';`
+      },
+      {
+        title: "조건별 인원수",
+        sql: `SELECT
+  CASE
+    WHEN score >= 90 THEN '90점 이상'
+    WHEN score >= 80 THEN '80점대'
+    ELSE '80점 미만'
+  END AS score_group,
+  COUNT(*) AS count
+FROM students
+GROUP BY score_group
+ORDER BY score_group;`
+      }
+    ];
+
+    function setStatus(message, type = "loading") {
+      statusText.textContent = message;
+      statusDot.className = "status-dot";
+
+      if (type === "ready") {
+        statusDot.classList.add("ready");
+      } else if (type === "error") {
+        statusDot.classList.add("error");
+      }
+    }
+
+    function setBusy(isBusy) {
+      runButton.disabled = isBusy || !db;
+      resetButton.disabled = isBusy || !db;
+      runButton.textContent = isBusy ? "실행 중..." : "▶ SQL 실행";
+    }
+
+    function formatValue(value) {
+      if (value === null || value === undefined) return "NULL";
+      if (typeof value === "object") return JSON.stringify(value);
+      return String(value);
+    }
+
+    function createCell(tagName, value) {
+      const cell = document.createElement(tagName);
+      cell.textContent = formatValue(value);
+      return cell;
+    }
+
+    function renderResults(resultSets, elapsedMilliseconds) {
+      resultsElement.replaceChildren();
+
+      if (!resultSets.length) {
+        const message = document.createElement("div");
+        message.className = "query-message";
+        message.textContent = "실행할 SQL 문이 없습니다.";
+        resultsElement.appendChild(message);
+        return;
+      }
+
+      resultSets.forEach((result, index) => {
+        const block = document.createElement("section");
+        block.className = "result-block";
+
+        const heading = document.createElement("div");
+        heading.className = "result-heading";
+
+        const label = document.createElement("span");
+        label.textContent = `결과 ${index + 1}`;
+
+        const summary = document.createElement("span");
+        const rowCount = Array.isArray(result.rows) ? result.rows.length : 0;
+        summary.textContent =
+          rowCount > 0
+            ? `${rowCount}개 행`
+            : `${result.affectedRows ?? 0}개 행 반영`;
+
+        heading.append(label, summary);
+        block.appendChild(heading);
+
+        if (Array.isArray(result.rows) && result.rows.length > 0) {
+          const columns =
+            result.fields?.map((field) => field.name) ??
+            Object.keys(result.rows[0]);
+
+          const tableWrap = document.createElement("div");
+          tableWrap.className = "table-wrap";
+
+          const table = document.createElement("table");
+          const thead = document.createElement("thead");
+          const headRow = document.createElement("tr");
+
+          columns.forEach((column) => {
+            headRow.appendChild(createCell("th", column));
+          });
+
+          thead.appendChild(headRow);
+
+          const tbody = document.createElement("tbody");
+
+          result.rows.forEach((row) => {
+            const tableRow = document.createElement("tr");
+
+            columns.forEach((column) => {
+              tableRow.appendChild(createCell("td", row[column]));
+            });
+
+            tbody.appendChild(tableRow);
+          });
+
+          table.append(thead, tbody);
+          tableWrap.appendChild(table);
+          block.appendChild(tableWrap);
+        } else {
+          const message = document.createElement("div");
+          message.className = "query-message";
+          message.textContent =
+            result.affectedRows > 0
+              ? `${result.affectedRows}개 행에 적용되었습니다.`
+              : "명령이 정상적으로 실행되었습니다.";
+          block.appendChild(message);
+        }
+
+        resultsElement.appendChild(block);
+      });
+
+      const elapsed = document.createElement("p");
+      elapsed.className = "footer-note";
+      elapsed.textContent = `총 실행 시간: ${elapsedMilliseconds.toFixed(1)}ms`;
+      resultsElement.appendChild(elapsed);
+    }
+
+    function renderError(error) {
+      resultsElement.replaceChildren();
+
+      const box = document.createElement("div");
+      box.className = "error-box";
+      box.textContent = error?.message ?? String(error);
+
+      resultsElement.appendChild(box);
+    }
+
+    async function seedDatabase() {
+      await db.exec(`
+        CREATE TABLE IF NOT EXISTS students (
+          id SERIAL PRIMARY KEY,
+          name TEXT NOT NULL,
+          grade INTEGER NOT NULL CHECK (grade BETWEEN 1 AND 3),
+          class_name TEXT NOT NULL,
+          score INTEGER NOT NULL CHECK (score BETWEEN 0 AND 100)
+        );
+
+        INSERT INTO students (name, grade, class_name, score)
+        SELECT *
+        FROM (
+          VALUES
+            ('김민준', 1, '1반', 92),
+            ('이서연', 1, '2반', 85),
+            ('박지우', 2, '1반', 78),
+            ('최하준', 2, '3반', 96),
+            ('정수아', 3, '2반', 88),
+            ('한도윤', 3, '1반', 91)
+        ) AS sample(name, grade, class_name, score)
+        WHERE NOT EXISTS (SELECT 1 FROM students);
+      `);
+    }
+
+    async function refreshSchema() {
+      try {
+        const tablesResult = await db.query(`
+          SELECT table_name
+          FROM information_schema.tables
+          WHERE table_schema = 'public'
+            AND table_type = 'BASE TABLE'
+          ORDER BY table_name;
+        `);
+
+        schemaList.replaceChildren();
+
+        if (!tablesResult.rows.length) {
+          const empty = document.createElement("p");
+          empty.className = "schema-empty";
+          empty.textContent = "생성된 테이블이 없습니다.";
+          schemaList.appendChild(empty);
+          return;
+        }
+
+        for (const table of tablesResult.rows) {
+          const columnsResult = await db.query(
+            `
+              SELECT column_name, data_type
+              FROM information_schema.columns
+              WHERE table_schema = 'public'
+                AND table_name = $1
+              ORDER BY ordinal_position;
+            `,
+            [table.table_name]
+          );
+
+          const wrapper = document.createElement("div");
+          wrapper.className = "schema-table";
+
+          const name = document.createElement("div");
+          name.className = "schema-name";
+          name.textContent = table.table_name;
+
+          const columns = document.createElement("ul");
+          columns.className = "schema-columns";
+
+          columnsResult.rows.forEach((column) => {
+            const item = document.createElement("li");
+            item.textContent = `${column.column_name}: ${column.data_type}`;
+            columns.appendChild(item);
+          });
+
+          wrapper.append(name, columns);
+          schemaList.appendChild(wrapper);
+        }
+      } catch (error) {
+        schemaList.textContent = "스키마 정보를 불러오지 못했습니다.";
+        console.error(error);
+      }
+    }
+
+    async function runSql() {
+      const sql = editor.value.trim();
+
+      if (!sql) {
+        setStatus("실행할 SQL을 입력해 주세요.", "error");
+        editor.focus();
+        return;
+      }
+
+      setBusy(true);
+      setStatus("SQL을 실행하고 있습니다.");
+
+      const startTime = performance.now();
+
+      try {
+        const resultSets = await db.exec(sql);
+        const elapsed = performance.now() - startTime;
+
+        renderResults(resultSets, elapsed);
+        setStatus("SQL이 정상적으로 실행되었습니다.", "ready");
+        await refreshSchema();
+      } catch (error) {
+        renderError(error);
+        setStatus("SQL 실행 중 오류가 발생했습니다.", "error");
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function resetDatabase() {
+      const confirmed = window.confirm(
+        "students 테이블을 삭제하고 처음 상태로 되돌릴까요?"
+      );
+
+      if (!confirmed) return;
+
+      setBusy(true);
+      setStatus("예제 데이터를 초기화하고 있습니다.");
+
+      try {
+        await db.exec("DROP TABLE IF EXISTS students CASCADE;");
+        await seedDatabase();
+        editor.value = examples[0].sql;
+        await refreshSchema();
+        await runSql();
+        setStatus("예제 데이터가 초기화되었습니다.", "ready");
+      } catch (error) {
+        renderError(error);
+        setStatus("초기화 중 오류가 발생했습니다.", "error");
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    function createExampleButtons() {
+      examples.forEach((example) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "example-button";
+        button.textContent = example.title;
+
+        button.addEventListener("click", () => {
+          editor.value = example.sql;
+          editor.focus();
+        });
+
+        exampleList.appendChild(button);
+      });
+    }
+
+    runButton.addEventListener("click", runSql);
+
+    clearButton.addEventListener("click", () => {
+      editor.value = "";
+      editor.focus();
+    });
+
+    resetButton.addEventListener("click", resetDatabase);
+
+    editor.addEventListener("keydown", (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+        event.preventDefault();
+        runSql();
+      }
+
+      if (event.key === "Tab") {
+        event.preventDefault();
+
+        const start = editor.selectionStart;
+        const end = editor.selectionEnd;
+
+        editor.value =
+          editor.value.slice(0, start) +
+          "  " +
+          editor.value.slice(end);
+
+        editor.selectionStart = editor.selectionEnd = start + 2;
+      }
+    });
+
+    async function initialize() {
+      createExampleButtons();
+
+      try {
+        db = await PGlite.create("idb://jongohlee-sql-playground");
+        await seedDatabase();
+        await refreshSchema();
+
+        setBusy(false);
+        setStatus("PostgreSQL 엔진이 준비되었습니다.", "ready");
+      } catch (error) {
+        renderError(error);
+        setStatus("데이터베이스를 시작하지 못했습니다.", "error");
+      }
+    }
+
+    initialize();
+  </script>
+</body>
+</html>
+'''
+
+path = Path("/mnt/data/index.html")
+path.write_text(html, encoding="utf-8")
+print(f"Created {path} ({path.stat().st_size:,} bytes)")
